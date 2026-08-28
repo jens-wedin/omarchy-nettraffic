@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Emits one sample line per interval on stdout:
+#
+#   <epoch-seconds> <rx-bytes> <tx-bytes> <iface>[,<iface>...]
+#
+# Counters are cumulative byte totals straight from
+# /sys/class/net/<if>/statistics/, so the consumer takes the difference
+# between two lines to get a rate. Everything below runs on bash builtins
+# except the interval sleep, so a 1 Hz sample costs one fork per second.
+#
+# "auto" tracks every physical NIC that is currently up. Physical means the
+# interface has a /sys/class/net/<if>/device link, which is what separates a
+# real card from lo, docker0, br-*, veth*, tun*, wg*, and tailscale0. Those
+# virtual devices carry the same bytes a second time, so counting them would
+# double every VPN'd or containerised transfer.
+
+set -u
+
+interval="${1:-1}"
+want="${2:-auto}"
+
+# Re-resolved periodically rather than once, so unplugging ethernet or
+# joining Wi-Fi moves the graph over without restarting the shell.
+resolve_interval=10
+
+resolve_ifaces() {
+  local dir name
+  ifaces=()
+
+  if [[ $want != auto && -n $want ]]; then
+    IFS=', ' read -r -a ifaces <<<"$want"
+    return
+  fi
+
+  for dir in /sys/class/net/*; do
+    name=${dir##*/}
+    [[ -e $dir/device ]] || continue
+    [[ -r $dir/operstate ]] || continue
+    [[ $(<"$dir/operstate") == up ]] || continue
+    ifaces+=("$name")
+  done
+}
+
+ifaces=()
+tick=0
+
+while :; do
+  if (( tick % resolve_interval == 0 )); then
+    resolve_ifaces
+  fi
+
+  rx=0
+  tx=0
+  for name in "${ifaces[@]}"; do
+    stats="/sys/class/net/$name/statistics"
+    [[ -r $stats/rx_bytes && -r $stats/tx_bytes ]] || continue
+    rx=$(( rx + $(<"$stats/rx_bytes") ))
+    tx=$(( tx + $(<"$stats/tx_bytes") ))
+  done
+
+  # EPOCHREALTIME is a bash builtin, so timestamping costs nothing. It is
+  # locale-decimal, hence the comma fix-up for consumers that parse a float.
+  now=${EPOCHREALTIME/,/.}
+  printf '%s %s %s %s\n' "$now" "$rx" "$tx" "$(IFS=,; echo "${ifaces[*]:-none}")"
+
+  (( tick++ ))
+  sleep "$interval"
+done

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "jenswedin.nettraffic",
+  "name": "Net traffic",
+  "version": "1.0.0",
+  "author": "Jens Wedin",
+  "description": "Live internet throughput sparkline with a history chart popup",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Net traffic",
+    "description": "Live internet throughput sparkline with a history chart popup",
+    "category": "System",
+    "allowMultiple": true,
+    "defaultSection": "right",
+    "defaults": {
+      "interface": "auto",
+      "interval": 1,
+      "historySeconds": 300,
+      "barSeconds": 45,
+      "graphWidth": 52,
+      "showRates": true,
+      "curve": "sqrt",
+      "minScale": 65536
+    },
+    "schema": [
+      { "key": "interface", "type": "string", "label": "Interface (auto, or a comma-separated list)" },
+      { "key": "interval", "type": "number", "label": "Sample interval (seconds)" },
+      { "key": "historySeconds", "type": "number", "label": "Popup history window (seconds)" },
+      { "key": "barSeconds", "type": "number", "label": "Bar sparkline window (seconds)" },
+      { "key": "graphWidth", "type": "number", "label": "Bar sparkline width (px)" },
+      { "key": "showRates", "type": "bool", "label": "Show rate labels in the bar" },
+      { "key": "curve", "type": "string", "label": "Graph curve: sqrt or linear" },
+      { "key": "minScale", "type": "number", "label": "Minimum graph top (bytes/s)" }
+    ]
+  }
+}
