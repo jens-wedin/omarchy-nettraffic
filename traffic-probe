@@ -23,12 +23,26 @@ want="${2:-auto}"
 # joining Wi-Fi moves the graph over without restarting the shell.
 resolve_interval=10
 
+# In auto mode interface names come from the kernel, but an explicit
+# `interface` setting is an arbitrary string out of shell.json. A name
+# containing a slash would escape /sys/class/net, and the counter it then
+# reads is pasted into an arithmetic context below — where bash evaluates
+# array subscripts, so a planted file holding `rx[$(command)]` would execute.
+# Both ends of that path are checked: names here, values at the read.
+valid_iface() {
+  [[ $1 =~ ^[A-Za-z0-9._:-]+$ ]]
+}
+
 resolve_ifaces() {
-  local dir name
+  local dir name requested
   ifaces=()
 
   if [[ $want != auto && -n $want ]]; then
-    IFS=', ' read -r -a ifaces <<<"$want"
+    requested=()
+    IFS=', ' read -r -a requested <<<"$want"
+    for name in "${requested[@]}"; do
+      valid_iface "$name" && ifaces+=("$name")
+    done
     return
   fi
 
@@ -54,8 +68,13 @@ while :; do
   for name in "${ifaces[@]}"; do
     stats="/sys/class/net/$name/statistics"
     [[ -r $stats/rx_bytes && -r $stats/tx_bytes ]] || continue
-    rx=$(( rx + $(<"$stats/rx_bytes") ))
-    tx=$(( tx + $(<"$stats/tx_bytes") ))
+    rx_value=$(<"$stats/rx_bytes")
+    tx_value=$(<"$stats/tx_bytes")
+    # A real counter is always a plain integer. Anything else is not something
+    # to do arithmetic on — see valid_iface above.
+    [[ $rx_value =~ ^[0-9]+$ && $tx_value =~ ^[0-9]+$ ]] || continue
+    rx=$(( rx + rx_value ))
+    tx=$(( tx + tx_value ))
   done
 
   # EPOCHREALTIME is a bash builtin, so timestamping costs nothing. It is

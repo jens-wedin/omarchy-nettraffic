@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "jenswedin.nettraffic",
   "name": "Net traffic",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Jens Wedin",
   "description": "Live internet throughput sparkline with a history chart popup",
   "kinds": [
